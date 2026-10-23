@@ -1,0 +1,6 @@
+{
+  "name": "Axiom Studio",
+  "description": "Enterprise-grade All-In-One Professional Scientific Calculator, CAS Engine, 2D/3D Visualization, Developer Sandbox, and Financial Analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
