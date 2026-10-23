@@ -1,16 +1,18 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,151 +20,213 @@ import androidx.compose.ui.unit.sp
 import com.example.programmer.*
 import com.example.ui.theme.*
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgrammerScreen(
     modifier: Modifier = Modifier
 ) {
-    var state by remember { mutableStateOf(ProgrammerState()) }
-    var operandInput by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var selectedTab by remember { mutableStateOf(0) } // 0: Base Conv, 1: IEEE 754 Float, 2: Bitwise Logic
+
+    // Base Conv State
+    var decInput by remember { mutableStateOf("255") }
+
+    // IEEE 754 State
+    var floatInput by remember { mutableStateOf("3.14159265") }
+
+    // Bitwise Logic State
+    var valA by remember { mutableStateOf("240") } // 0xF0
+    var valB by remember { mutableStateOf("15") }  // 0x0F
+    var bitwiseRes by remember { mutableStateOf("") }
+
+    fun shareResult(text: String) {
+        val sendIntent = Intent().apply {
+            action = Intent.ACTION_SEND
+            putExtra(Intent.EXTRA_TEXT, "Axiom Programmer Suite:\n$text")
+            type = "text/plain"
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Share Result"))
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
-            .padding(16.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        // Base Display Table
-        Card(
-            colors = CardDefaults.cardColors(containerColor = DarkSurface),
-            modifier = Modifier.fillMaxWidth()
+        TabRow(
+            selectedTabIndex = selectedTab,
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Base.values().forEach { base ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { state = state.copy(currentBase = base) }
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = base.name,
-                            color = if (state.currentBase == base) AmberGold else TextSecondary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "${base.prefix}${state.formatted(base)}",
-                            color = if (state.currentBase == base) NeonCyan else TextPrimary,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Base Converter", fontWeight = FontWeight.Bold) })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("IEEE 754 Float", fontWeight = FontWeight.Bold) })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Bitwise Logic", fontWeight = FontWeight.Bold) })
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // 64-Bit Interactive Bit Toggles Grid
-        Text("64-Bit Toggle Matrix", color = TextSecondary, fontSize = 12.sp)
-        Spacer(modifier = Modifier.height(4.dp))
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(DarkSurfaceVariant)
-                .padding(8.dp)
+                .fillMaxSize()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            for (row in 7 downTo 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    for (col in 7 downTo 0) {
-                        val bitIdx = row * 8 + col
-                        val isSet = ProgrammerEngine.isBitSet(state.value, bitIdx)
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(if (isSet) NeonCyan else DarkSurface)
-                                .clickable {
-                                    val newVal = ProgrammerEngine.toggleBit(state.value, bitIdx)
-                                    state = state.copy(value = newVal)
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (isSet) "1" else "0",
-                                color = if (isSet) DarkBackground else TextSecondary,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            )
+            when (selectedTab) {
+                0 -> {
+                    Text("Base Systems Converter", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = decInput,
+                        onValueChange = { decInput = it },
+                        label = { Text("Decimal Value (Base 10)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    val numLong = decInput.toLongOrNull() ?: 0L
+                    val bin = numLong.toString(2)
+                    val oct = numLong.toString(8)
+                    val hex = numLong.toString(16).uppercase()
+
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("BINARY (BIN):", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                                Text("0b $bin", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Divider()
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("OCTAL (OCT):", fontWeight = FontWeight.Bold, color = AmberGold, fontSize = 13.sp)
+                                Text("0o $oct", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Divider()
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("DECIMAL (DEC):", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                                Text("$numLong", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Divider()
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("HEXADECIMAL (HEX):", fontWeight = FontWeight.Bold, color = CoralRed, fontSize = 13.sp)
+                                Text("0x $hex", fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
-                }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Word Size & Signed Toggles
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            WordSize.values().forEach { ws ->
-                FilterChip(
-                    selected = state.wordSize == ws,
-                    onClick = { state = state.copy(wordSize = ws) },
-                    label = { Text(ws.name) }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Bitwise Logic Gates
-        OutlinedTextField(
-            value = operandInput,
-            onValueChange = { operandInput = it },
-            label = { Text("Operand Value (Decimal / Hex)") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        val ops = listOf("AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR")
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ops.take(4).forEach { op ->
+                    Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = {
-                            val opVal = operandInput.toLongOrNull() ?: operandInput.toLongOrNull(16) ?: 0L
-                            val res = ProgrammerEngine.applyBitwise(state.value, state.wordSize, op, opVal)
-                            state = state.copy(value = res)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = DeepViolet),
-                        modifier = Modifier.weight(1f).testTag("op_$op")
+                        onClick = { shareResult("DEC: $numLong\nBIN: 0b $bin\nHEX: 0x $hex\nOCT: 0o $oct") },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(op, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Share, contentDescription = "Share")
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Share Conversion")
                     }
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ops.drop(4).forEach { op ->
+                1 -> {
+                    Text("IEEE 754 Floating-Point Inspector", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Inspect Sign, Exponent, and Mantissa bits.", fontSize = 12.sp, color = TextSecondary)
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = floatInput,
+                        onValueChange = { floatInput = it },
+                        label = { Text("Floating Point Number") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    val valDouble = floatInput.toDoubleOrNull() ?: 0.0
+                    val inspect = ProgrammerEngine.inspectFloat64(valDouble)
+
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("64-bit Double Precision Analysis", fontWeight = FontWeight.Bold, color = AmberGold, fontSize = 14.sp)
+
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Sign Bit (1b):", fontWeight = FontWeight.Bold, color = CoralRed)
+                                Text(inspect.signBit, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Exponent (11b):", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(inspect.exponentBits, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+                            }
+                            Column {
+                                Text("Mantissa / Fraction (52b):", fontWeight = FontWeight.Bold, color = TextSecondary)
+                                Text(inspect.mantissaBits, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                            }
+
+                            Divider(modifier = Modifier.padding(vertical = 6.dp))
+
+                            Text("Hex Representations:", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Float32 Hex: 0x ${inspect.hex32}", fontFamily = FontFamily.Monospace)
+                            Text("Float64 Hex: 0x ${inspect.hex64}", fontFamily = FontFamily.Monospace)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = {
-                            val opVal = operandInput.toLongOrNull() ?: 1L
-                            val res = ProgrammerEngine.applyBitwise(state.value, state.wordSize, op, opVal)
-                            state = state.copy(value = res)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = DeepViolet),
-                        modifier = Modifier.weight(1f).testTag("op_$op")
+                        onClick = { shareResult("IEEE 754 [$valDouble]:\nSign: ${inspect.signBit}\nExp: ${inspect.exponentBits}\nMantissa: ${inspect.mantissaBits}\nHex64: 0x${inspect.hex64}") },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(op, fontWeight = FontWeight.Bold)
+                        Icon(Icons.Default.Share, contentDescription = "Share")
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Share Floating Point Inspection")
+                    }
+                }
+                2 -> {
+                    Text("Bitwise Logic Operations", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = valA, onValueChange = { valA = it }, label = { Text("Operand A") }, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = valB, onValueChange = { valB = it }, label = { Text("Operand B / Shift") }, modifier = Modifier.weight(1f))
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    val a = valA.toLongOrNull() ?: 0L
+                    val b = valB.toLongOrNull() ?: 0L
+
+                    val ops = listOf("AND", "OR", "XOR", "NAND", "NOR", "NOT", "SHL", "SHR")
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ops.take(4).forEach { op ->
+                                Button(
+                                    onClick = {
+                                        val res = ProgrammerEngine.bitwiseOp(a, b, op)
+                                        bitwiseRes = "$op = $res (0x${res.toString(16).uppercase()}, 0b${res.toString(2)})"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(op, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ops.drop(4).forEach { op ->
+                                Button(
+                                    onClick = {
+                                        val res = ProgrammerEngine.bitwiseOp(a, b, op)
+                                        bitwiseRes = "$op = $res (0x${res.toString(16).uppercase()}, 0b${res.toString(2)})"
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text(op, fontWeight = FontWeight.Bold) }
+                            }
+                        }
+                    }
+
+                    if (bitwiseRes.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("BITWISE RESULT:", fontWeight = FontWeight.Bold, color = AmberGold, fontSize = 12.sp)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(bitwiseRes, fontFamily = FontFamily.Monospace, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
             }

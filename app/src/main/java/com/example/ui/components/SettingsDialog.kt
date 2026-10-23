@@ -59,7 +59,7 @@ fun SettingsDialog(
                     }
                 }
 
-                Divider()
+                HorizontalDivider()
 
                 // Accent Color Selection
                 Text("Primary Accent Color:", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -85,7 +85,7 @@ fun SettingsDialog(
                     }
                 }
 
-                Divider()
+                HorizontalDivider()
 
                 // Clear History Option
                 OutlinedButton(
