@@ -315,7 +315,7 @@ fun UnitConverterScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            val formattedRes = "%.6f %s".format(convertedVal, toUnit).trimEnd('0').trimEnd('.')
+            val numFormatted = "%.6f".format(convertedVal).trimEnd('0').trimEnd('.')
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -329,17 +329,17 @@ fun UnitConverterScreen(
                     ) {
                         Text("CONVERTED RESULT", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                         Row {
-                            IconButton(onClick = { copyToClipboard(formattedRes) }) {
+                            IconButton(onClick = { copyToClipboard("$numFormatted $toUnit") }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = MaterialTheme.colorScheme.primary)
                             }
-                            IconButton(onClick = { shareResult("$inputVal $fromUnit = $formattedRes $toUnit") }) {
+                            IconButton(onClick = { shareResult("$inputVal $fromUnit = $numFormatted $toUnit") }) {
                                 Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "$formattedRes $toUnit",
+                        text = "$numFormatted $toUnit",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
