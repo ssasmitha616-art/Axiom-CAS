@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,12 +21,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.export.ReportExporter
 import com.example.financial.*
 import com.example.history.CalculationHistoryManager
 import com.example.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,7 +35,7 @@ fun FinancialScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var finTab by remember { mutableStateOf(0) } // 0 = TVM, 1 = Amortization, 2 = Cash Flow (NPV/IRR), 3 = Black-Scholes Options
+    var finTab by remember { mutableStateOf(0) } // 0 = TVM, 1 = Amortization, 2 = Cash Flow (NPV/IRR), 3 = Black-Scholes Options, 4 = Live Currency
 
     // TVM State
     var nVal by remember { mutableStateOf("360") } // 30 yr mortgage
@@ -97,6 +100,9 @@ fun FinancialScreen(
             }
             Tab(selected = finTab == 3, onClick = { finTab = 3 }) {
                 Text(text = "Black-Scholes Options", modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+            Tab(selected = finTab == 4, onClick = { finTab = 4 }) {
+                Text(text = "Live Currency", modifier = Modifier.padding(12.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
         }
 
@@ -199,6 +205,31 @@ fun FinancialScreen(
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = {
+                                    val p = amortPrincipal.toDoubleOrNull() ?: 300000.0
+                                    val r = amortRate.toDoubleOrNull() ?: 6.5
+                                    val m = amortMonths.toIntOrNull() ?: 360
+                                    val file = ReportExporter.generateAmortizationPdf(context, amortSchedule, p, r, m / 12)
+                                    file?.let { ReportExporter.shareFile(context, it, "application/pdf") }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Export PDF")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val file = ReportExporter.generateAmortizationCsv(context, amortSchedule)
+                                    ReportExporter.shareFile(context, file, "text/csv")
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text("Export CSV")
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
                         LazyColumn(modifier = Modifier.weight(1f)) {
                             items(amortSchedule.take(120)) { row ->
                                 Card(
@@ -295,6 +326,34 @@ fun FinancialScreen(
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Profitability Index (PI): %.2f".format(pi), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                         Text("Payback: %.2f Years".format(payback), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val inv = initialInv.toDoubleOrNull() ?: 100000.0
+                                                val r = discountRate.toDoubleOrNull() ?: 10.0
+                                                val cfs = cashFlowsText.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+                                                val file = ReportExporter.generateCashFlowPdf(context, npv, irr, inv, r, cfs)
+                                                file?.let { ReportExporter.shareFile(context, it, "application/pdf") }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Export PDF Report", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                val inv = initialInv.toDoubleOrNull() ?: 100000.0
+                                                val r = discountRate.toDoubleOrNull() ?: 10.0
+                                                val cfs = cashFlowsText.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+                                                val file = ReportExporter.generateCashFlowCsv(context, npv, irr, inv, r, cfs)
+                                                ReportExporter.shareFile(context, file, "text/csv")
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text("Export CSV Report", fontSize = 12.sp)
+                                        }
                                     }
 
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -397,6 +456,110 @@ fun FinancialScreen(
                                 }
                             }
                         }
+                    }
+                }
+                4 -> {
+                    // Live Currency Exchange Rates & Converter
+                    var curAmount by remember { mutableStateOf("100") }
+                    var fromCurr by remember { mutableStateOf("USD") }
+                    var toCurr by remember { mutableStateOf("LKR") }
+                    var convertedVal by remember { mutableStateOf(30250.0) }
+                    var isFetching by remember { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+
+                    LaunchedEffect(Unit) {
+                        LiveCurrencyService.init(context)
+                        convertedVal = LiveCurrencyService.convertCurrency(curAmount.toDoubleOrNull() ?: 100.0, fromCurr, toCurr)
+                    }
+
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Live Currency Rates & Converter", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                                Text("Real-time global currency API with offline cache", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    isFetching = true
+                                    val success = LiveCurrencyService.fetchLiveRates(context)
+                                    isFetching = false
+                                    if (success) {
+                                        Toast.makeText(context, "Live exchange rates updated!", Toast.LENGTH_SHORT).show()
+                                        convertedVal = LiveCurrencyService.convertCurrency(curAmount.toDoubleOrNull() ?: 100.0, fromCurr, toCurr)
+                                    } else {
+                                        Toast.makeText(context, "Using cached offline rates.", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }) {
+                                if (isFetching) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Refresh Live Rates", tint = AmberGold)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        OutlinedTextField(
+                            value = curAmount,
+                            onValueChange = {
+                                curAmount = it
+                                val amt = it.toDoubleOrNull() ?: 0.0
+                                convertedVal = LiveCurrencyService.convertCurrency(amt, fromCurr, toCurr)
+                            },
+                            label = { Text("Amount") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = fromCurr,
+                                onValueChange = {
+                                    fromCurr = it.uppercase()
+                                    val amt = curAmount.toDoubleOrNull() ?: 0.0
+                                    convertedVal = LiveCurrencyService.convertCurrency(amt, fromCurr, toCurr)
+                                },
+                                label = { Text("From Currency (e.g. USD, EUR, LKR)") },
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = toCurr,
+                                onValueChange = {
+                                    toCurr = it.uppercase()
+                                    val amt = curAmount.toDoubleOrNull() ?: 0.0
+                                    convertedVal = LiveCurrencyService.convertCurrency(amt, fromCurr, toCurr)
+                                },
+                                label = { Text("To Currency (e.g. LKR, GBP, JPY)") },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text("CONVERTED VALUE:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "%.2f %s".format(convertedVal, toCurr),
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = AmberGold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                                Text("Rate: 1 %s = %.4f %s".format(fromCurr, LiveCurrencyService.convertCurrency(1.0, fromCurr, toCurr), toCurr), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text("AVAILABLE CURRENCY CODES:", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("USD, LKR, EUR, GBP, JPY, AUD, CAD, CHF, INR, CNY, BRL, SGD, AED, SAR, KRW", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

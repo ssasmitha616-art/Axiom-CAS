@@ -69,6 +69,12 @@ object CalculationHistoryManager {
         saveToPrefs(context)
     }
 
+    fun restoreFromBackup(context: Context, items: List<HistoryRecord>) {
+        historyList.clear()
+        historyList.addAll(items)
+        saveToPrefs(context)
+    }
+
     private fun saveToPrefs(context: Context) {
         try {
             val array = JSONArray()

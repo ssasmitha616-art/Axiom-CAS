@@ -16,22 +16,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.financial.LiveCurrencyService
 import com.example.history.CalculationHistoryManager
+import com.example.localization.LanguageManager
 import com.example.ui.components.SettingsDialog
 import com.example.ui.screens.*
 import com.example.ui.theme.*
 
-enum class AppNavigationItem(val title: String, val icon: ImageVector) {
-    CAS("CAS", Icons.Default.Calculate),
-    GRAPHER("Graph", Icons.Default.ShowChart),
-    MATRIX("Matrix", Icons.Default.GridOn),
-    CONSTANTS("Constants", Icons.Default.MenuBook),
-    FINANCIAL("Finance", Icons.Default.AttachMoney),
-    PROGRAMMER("Code", Icons.Default.Code),
-    SCRIPT("Sandbox", Icons.Default.Terminal),
-    STATS("Stats", Icons.Default.BarChart),
-    UNITS("Units", Icons.Default.SwapHoriz),
-    OFFLINE_SOLVER("Offline Solver", Icons.Default.AutoAwesome)
+enum class AppNavigationItem(val key: String, val icon: ImageVector) {
+    CAS("nav_cas", Icons.Default.Calculate),
+    GRAPHER("nav_graph", Icons.Default.ShowChart),
+    MATRIX("nav_matrix", Icons.Default.GridOn),
+    CONSTANTS("nav_constants", Icons.Default.MenuBook),
+    FINANCIAL("nav_finance", Icons.Default.AttachMoney),
+    PROGRAMMER("nav_code", Icons.Default.Code),
+    SCRIPT("nav_sandbox", Icons.Default.Terminal),
+    STATS("nav_stats", Icons.Default.BarChart),
+    UNITS("nav_units", Icons.Default.SwapHoriz),
+    OFFLINE_SOLVER("nav_ai", Icons.Default.AutoAwesome),
+    WEAR("nav_wear", Icons.Default.Watch)
 }
 
 class MainActivity : ComponentActivity() {
@@ -40,9 +43,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Initialize persistent preferences & history
+        // Initialize persistent preferences, history, language, and live currency service
         ThemeSettingsManager.init(this)
         CalculationHistoryManager.init(this)
+        LanguageManager.init(this)
+        LiveCurrencyService.init(this)
 
         setContent {
             AxiomTheme {
@@ -86,12 +91,13 @@ class MainActivity : ComponentActivity() {
                                 divider = {}
                             ) {
                                 AppNavigationItem.values().forEach { item ->
+                                    val title = LanguageManager.getString(item.key)
                                     Tab(
                                         selected = selectedNav == item,
                                         onClick = { selectedNav = item },
                                         text = {
                                             Text(
-                                                text = item.title,
+                                                text = title,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (selectedNav == item) FontWeight.Bold else FontWeight.Medium,
                                                 maxLines = 1,
@@ -99,7 +105,7 @@ class MainActivity : ComponentActivity() {
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         },
-                                        icon = { Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(18.dp)) },
+                                        icon = { Icon(item.icon, contentDescription = title, modifier = Modifier.size(18.dp)) },
                                         selectedContentColor = MaterialTheme.colorScheme.primary,
                                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.testTag("nav_${item.name.lowercase()}")
@@ -121,6 +127,7 @@ class MainActivity : ComponentActivity() {
                             AppNavigationItem.STATS -> StatsRegressionScreen()
                             AppNavigationItem.UNITS -> UnitConverterScreen()
                             AppNavigationItem.OFFLINE_SOLVER -> OfflineSolverScreen()
+                            AppNavigationItem.WEAR -> WearCompanionScreen()
                         }
                     }
                 }

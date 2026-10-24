@@ -88,6 +88,7 @@ fun StatsRegressionScreen(
         }
 
         regResult?.let { res ->
+            val context = androidx.compose.ui.platform.LocalContext.current
             Spacer(modifier = Modifier.height(16.dp))
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -97,6 +98,27 @@ fun StatsRegressionScreen(
                     Text("Model: ${res.formulaDisplay}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AmberGold)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text("R² Determination Coefficient: %.4f".format(res.rSquared), fontSize = 16.sp, color = NeonEmerald)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val lines = rawDataText.lines()
+                            val points = lines.mapNotNull { line ->
+                                val parts = line.split(",")
+                                if (parts.size == 2) {
+                                    val x = parts[0].trim().toDoubleOrNull()
+                                    val y = parts[1].trim().toDoubleOrNull()
+                                    if (x != null && y != null) Pair(x, y) else null
+                                } else null
+                            }
+                            val xList = points.map { it.first }
+                            val yList = points.map { it.second }
+                            val file = com.example.export.ReportExporter.generateRegressionCsv(context, res, xList, yList)
+                            com.example.export.ReportExporter.shareFile(context, file, "text/csv")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Export Regression CSV Data")
+                    }
                 }
             }
         }
