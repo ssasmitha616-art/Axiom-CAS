@@ -57,7 +57,7 @@ Axiom Studio is an all-in-one, high-performance mathematical, scientific, financ
 ├── app/
 │   ├── src/
 │   │   └── main/
-│   │       ├── java/com/example/
+│   │       ├── java/com/axiom/studio/
 │   │       │   ├── ai/          # Natural Language Math Engine
 │   │       │   ├── cas/         # Computer Algebra System & Parser
 │   │       │   ├── export/      # PDF & CSV Export Manager
