@@ -22,21 +22,91 @@ fun CasCalculatorScreen(
     fun evaluateCurrent() {
         if (expression.isBlank()) return
         try {
-            val exprString = expression
+            val exprString = expression.trim()
             val resStr: String = when {
+                // Derivative: d/dx(f(x)) or diff(f(x))
                 exprString.startsWith("d/dx(") && exprString.endsWith(")") -> {
                     val inner = exprString.substring(5, exprString.length - 1)
                     val ast = Parser(inner).parse()
                     SymbolicCalculus.differentiate(ast, "x").simplify().toString()
                 }
+                exprString.startsWith("diff(") && exprString.endsWith(")") -> {
+                    val inner = exprString.substring(5, exprString.length - 1)
+                    val ast = Parser(inner).parse()
+                    SymbolicCalculus.differentiate(ast, "x").simplify().toString()
+                }
+
+                // Integration: ∫(f(x)) [Indefinite] or ∫(f(x), a, b) [Definite]
                 exprString.startsWith("∫(") && exprString.endsWith(")") -> {
                     val inner = exprString.substring(2, exprString.length - 1)
                     val parts = inner.split(",")
-                    val fnExpr = Parser(parts[0]).parse()
-                    val a = parts.getOrNull(1)?.trim()?.toDoubleOrNull() ?: 0.0
-                    val b = parts.getOrNull(2)?.trim()?.toDoubleOrNull() ?: 1.0
-                    "%.6f".format(SymbolicCalculus.integrateDefinite(fnExpr, "x", a, b))
+                    if (parts.size >= 3) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val a = parts[1].trim().toDoubleOrNull() ?: 0.0
+                        val b = parts[2].trim().toDoubleOrNull() ?: 1.0
+                        "%.6f".format(SymbolicCalculus.integrateDefinite(fnExpr, "x", a, b))
+                    } else {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val ind = SymbolicCalculus.integrateSymbolic(fnExpr, "x").simplify()
+                        "$ind + C"
+                    }
                 }
+                exprString.startsWith("int(") && exprString.endsWith(")") -> {
+                    val inner = exprString.substring(4, exprString.length - 1)
+                    val parts = inner.split(",")
+                    if (parts.size >= 3) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val a = parts[1].trim().toDoubleOrNull() ?: 0.0
+                        val b = parts[2].trim().toDoubleOrNull() ?: 1.0
+                        "%.6f".format(SymbolicCalculus.integrateDefinite(fnExpr, "x", a, b))
+                    } else {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val ind = SymbolicCalculus.integrateSymbolic(fnExpr, "x").simplify()
+                        "$ind + C"
+                    }
+                }
+
+                // Limit: lim(expr, var, target) or lim(expr, target) or limit(...)
+                exprString.startsWith("lim(") && exprString.endsWith(")") -> {
+                    val inner = exprString.substring(4, exprString.length - 1)
+                    val parts = inner.split(",")
+                    if (parts.size >= 3) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val varName = parts[1].trim()
+                        val targetVal = parts[2].trim().toDoubleOrNull() ?: 0.0
+                        val limVal = SymbolicCalculus.limit(fnExpr, varName, targetVal)
+                        "%.6f".format(limVal).trimEnd('0').trimEnd('.')
+                    } else if (parts.size == 2) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val targetVal = parts[1].trim().toDoubleOrNull() ?: 0.0
+                        val limVal = SymbolicCalculus.limit(fnExpr, "x", targetVal)
+                        "%.6f".format(limVal).trimEnd('0').trimEnd('.')
+                    } else {
+                        val ast = Parser(inner).parse()
+                        ast.simplify().toString()
+                    }
+                }
+                exprString.startsWith("limit(") && exprString.endsWith(")") -> {
+                    val inner = exprString.substring(6, exprString.length - 1)
+                    val parts = inner.split(",")
+                    if (parts.size >= 3) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val varName = parts[1].trim()
+                        val targetVal = parts[2].trim().toDoubleOrNull() ?: 0.0
+                        val limVal = SymbolicCalculus.limit(fnExpr, varName, targetVal)
+                        "%.6f".format(limVal).trimEnd('0').trimEnd('.')
+                    } else if (parts.size == 2) {
+                        val fnExpr = Parser(parts[0]).parse()
+                        val targetVal = parts[1].trim().toDoubleOrNull() ?: 0.0
+                        val limVal = SymbolicCalculus.limit(fnExpr, "x", targetVal)
+                        "%.6f".format(limVal).trimEnd('0').trimEnd('.')
+                    } else {
+                        val ast = Parser(inner).parse()
+                        ast.simplify().toString()
+                    }
+                }
+
+                // Matrix operations
                 exprString.startsWith("det(") -> {
                     val matStr = exprString.substring(4, exprString.length - 1)
                     val matExpr = Parser(matStr).parse() as Expression.MatrixExpr
@@ -63,10 +133,18 @@ fun CasCalculatorScreen(
                     val rrefMat = matrix.rref()
                     rrefMat.data.joinToString(";") { row -> row.joinToString(",") { "%.3f".format(it) } }
                 }
+
+                // General Expression Evaluation
                 else -> {
-                    val ast = Parser(expression).parse()
-                    val valDouble = ast.evaluate()
-                    "%.8f".format(valDouble).trimEnd('0').trimEnd('.')
+                    val ast = Parser(exprString).parse()
+                    if (ast.hasVariable()) {
+                        // Symbolic simplification when variables are present
+                        ast.simplify().toString()
+                    } else {
+                        // Pure numerical evaluation
+                        val valDouble = ast.evaluate()
+                        "%.8f".format(valDouble).trimEnd('0').trimEnd('.')
+                    }
                 }
             }
 
@@ -100,6 +178,8 @@ fun CasCalculatorScreen(
                     "=", "SOLVE", "EQUAL" -> evaluateCurrent()
                     "d/dx" -> expression += "d/dx("
                     "∫" -> expression += "∫("
+                    "lim" -> expression += "lim("
+                    "gamma" -> expression += "gamma("
                     "sqrt" -> expression += "sqrt("
                     "sin" -> expression += "sin("
                     "cos" -> expression += "cos("

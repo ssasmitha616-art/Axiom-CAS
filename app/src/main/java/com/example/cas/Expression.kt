@@ -59,6 +59,25 @@ sealed class Expression {
 }
 
 /**
+ * Checks if the AST contains any symbolic variable (e.g. 'x', 'y').
+ */
+fun Expression.hasVariable(): Boolean {
+    return when (this) {
+        is Expression.Num -> false
+        is Expression.Var -> true
+        is Expression.Add -> left.hasVariable() || right.hasVariable()
+        is Expression.Sub -> left.hasVariable() || right.hasVariable()
+        is Expression.Mul -> left.hasVariable() || right.hasVariable()
+        is Expression.Div -> left.hasVariable() || right.hasVariable()
+        is Expression.Mod -> left.hasVariable() || right.hasVariable()
+        is Expression.Pow -> base.hasVariable() || exponent.hasVariable()
+        is Expression.Neg -> expr.hasVariable()
+        is Expression.Func -> args.any { it.hasVariable() }
+        is Expression.MatrixExpr -> data.any { row -> row.any { it.hasVariable() } }
+    }
+}
+
+/**
  * Evaluates an AST expression given a variable context map.
  */
 fun Expression.evaluate(vars: Map<String, Double> = emptyMap()): Double {
@@ -102,7 +121,7 @@ fun Expression.evaluate(vars: Map<String, Double> = emptyMap()): Double {
                 "abs" -> abs(evaluatedArgs[0])
                 "exp" -> exp(evaluatedArgs[0])
                 "fact", "factorial" -> factorial(evaluatedArgs[0].toInt())
-                "gamma" -> gamma(evaluatedArgs[0])
+                "gamma", "γ", "Γ" -> gamma(evaluatedArgs[0])
                 "min" -> evaluatedArgs.minOrNull() ?: 0.0
                 "max" -> evaluatedArgs.maxOrNull() ?: 0.0
                 else -> throw IllegalArgumentException("Unknown function: $name")
@@ -120,21 +139,35 @@ private fun factorial(n: Int): Double {
 }
 
 /**
- * Stirling approximation for Gamma function
+ * Exact Factorial for positive integers & Lanczos approximation (g=7) for real numbers
  */
 private fun gamma(x: Double): Double {
-    if (x <= 0) return Double.NaN
+    if (x <= 0.0) {
+        if (x == floor(x)) return Double.NaN
+        return PI / (sin(PI * x) * gamma(1.0 - x))
+    }
+    // Exact factorial for positive integers: Γ(n) = (n - 1)!
+    if (x == floor(x) && x <= 170.0) {
+        return factorial((x - 1.0).toInt())
+    }
+    // Lanczos approximation (g = 7, N = 9)
     val p = doubleArrayOf(
-        0.99999999999980993, 676.5203681218851, -1259.1392167228333,
-        771.32342877765313, -176.61502916214059, 12.507343278686905,
-        -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+        0.99999999999980993,
+        676.5203681218851,
+        -1259.1392167228333,
+        771.32342877765313,
+        -176.61502916214059,
+        12.507343278686905,
+        -0.13857109526572012,
+        9.9843695780195716e-6,
+        1.5056327351493116e-7
     )
-    var z = x - 1
+    val z = x - 1.0
     var xAcc = p[0]
     for (i in 1 until p.size) {
         xAcc += p[i] / (z + i)
     }
-    val t = z + p.size - 0.5
+    val t = z + 7.5
     return sqrt(2 * PI) * t.pow(z + 0.5) * exp(-t) * xAcc
 }
 
