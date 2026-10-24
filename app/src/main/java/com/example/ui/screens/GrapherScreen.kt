@@ -38,13 +38,13 @@ fun GrapherScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Mode Selector Row
         TabRow(
             selectedTabIndex = graphTab,
-            containerColor = DarkSurface,
-            contentColor = NeonCyan
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.primary
         ) {
             Tab(selected = graphTab == 0, onClick = { graphTab = 0 }) {
                 Text(
@@ -101,7 +101,7 @@ fun GrapherScreen(
         // Controls Panel
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = DarkSurface,
+            color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -110,7 +110,7 @@ fun GrapherScreen(
                         OutlinedTextField(
                             value = f1Text,
                             onValueChange = { f1Text = it },
-                            label = { Text("Function f1(x) / r(theta)") },
+                            label = { Text(if (isPolar) "Polar Function r(theta)" else "Function f1(x)") },
                             modifier = Modifier.fillMaxWidth().testTag("graph_f1_input"),
                             singleLine = true
                         )
@@ -124,7 +124,14 @@ fun GrapherScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             FilterChip(
                                 selected = isPolar,
-                                onClick = { isPolar = !isPolar },
+                                onClick = {
+                                    isPolar = !isPolar
+                                    if (isPolar) {
+                                        if (f1Text == "sin(x) + 0.5*x") f1Text = "2*sin(4*theta)"
+                                    } else {
+                                        if (f1Text == "2*sin(4*theta)") f1Text = "sin(x) + 0.5*x"
+                                    }
+                                },
                                 label = { Text("Polar Mode r(θ)") }
                             )
                         }
@@ -139,7 +146,7 @@ fun GrapherScreen(
                         )
                         Text(
                             "Drag to rotate 3D view around X and Y axes.",
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(top = 4.dp)
                         )

@@ -41,7 +41,13 @@ object RegressionEngine {
         val sumX2 = points.sumOf { it.first * it.first }
         val sumY2 = points.sumOf { it.second * it.second }
 
-        val a = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
+        val denom = n * sumX2 - sumX * sumX
+        if (abs(denom) < 1e-12) {
+            val meanY = sumY / n
+            return RegressionResult(RegressionType.LINEAR, listOf(0.0, meanY), 1.0, "y = %.4f".format(meanY))
+        }
+
+        val a = (n * sumXY - sumX * sumY) / denom
         val b = (sumY - a * sumX) / n
 
         val meanY = sumY / n

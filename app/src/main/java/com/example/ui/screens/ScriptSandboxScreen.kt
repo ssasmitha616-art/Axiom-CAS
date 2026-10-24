@@ -28,11 +28,11 @@ fun ScriptSandboxScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        Text("Developer Scripting Sandbox", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Built-in interpreter with variables, loops, math functions & console stdout.", fontSize = 12.sp, color = TextSecondary)
+        Text("Developer Scripting Sandbox", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Built-in interpreter with variables, loops, math functions & console stdout.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -58,8 +58,8 @@ fun ScriptSandboxScreen(
                 .testTag("script_editor"),
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace, fontSize = 14.sp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = DarkSurface,
-                unfocusedContainerColor = DarkSurface
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface
             )
         )
 
@@ -71,7 +71,7 @@ fun ScriptSandboxScreen(
                 val interpreter = ScriptInterpreter()
                 consoleOutput = interpreter.execute(codeText)
             },
-            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkBackground),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             modifier = Modifier.fillMaxWidth().testTag("run_script_button")
         ) {
             Text("▶ Run Script", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -84,7 +84,7 @@ fun ScriptSandboxScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(140.dp),
-            color = DarkSurfaceVariant,
+            color = MaterialTheme.colorScheme.surfaceVariant,
             shape = RoundedCornerShape(8.dp)
         ) {
             Column(

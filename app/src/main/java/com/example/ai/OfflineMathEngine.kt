@@ -259,23 +259,112 @@ object OfflineMathEngine {
     }
 
     private fun solveMatrixCommand(query: String): OfflineSolution {
+        val lower = query.lowercase().trim()
+        val steps = mutableListOf<SolutionStep>()
+
+        try {
+            if (lower.contains("[[") && lower.contains("]]")) {
+                val matStr = query.substring(query.indexOf("[["), query.lastIndexOf("]]") + 2)
+                val ast = Parser(matStr).parse()
+                if (ast is com.example.cas.Expression.MatrixExpr) {
+                    val matData = Array(ast.rows) { r -> DoubleArray(ast.cols) { c -> ast.data[r][c].evaluate() } }
+                    val mat = MatrixVectorEngine.DoubleMatrix(ast.rows, ast.cols, matData)
+
+                    when {
+                        lower.contains("det") -> {
+                            val d = mat.determinant()
+                            val formatted = "%.6f".format(d).trimEnd('0').trimEnd('.')
+                            steps.add(SolutionStep("Input Matrix", mat.formatString()))
+                            steps.add(SolutionStep("Determinant Formula", "det(A)"))
+                            return OfflineSolution(query = query, category = "Matrix Determinant", mainResult = "det(A) = $formatted", steps = steps)
+                        }
+                        lower.contains("inv") -> {
+                            val invMat = mat.inverse()
+                            steps.add(SolutionStep("Input Matrix", mat.formatString()))
+                            steps.add(SolutionStep("Inverse Matrix A^-1", invMat.formatString()))
+                            return OfflineSolution(query = query, category = "Matrix Inverse", mainResult = invMat.formatString(), steps = steps)
+                        }
+                        lower.contains("transpose") -> {
+                            val transMat = mat.transpose()
+                            steps.add(SolutionStep("Input Matrix", mat.formatString()))
+                            steps.add(SolutionStep("Transposed A^T", transMat.formatString()))
+                            return OfflineSolution(query = query, category = "Matrix Transpose", mainResult = transMat.formatString(), steps = steps)
+                        }
+                        lower.contains("trace") -> {
+                            val tr = mat.trace()
+                            val formatted = "%.6f".format(tr).trimEnd('0').trimEnd('.')
+                            return OfflineSolution(query = query, category = "Matrix Trace", mainResult = "tr(A) = $formatted", steps = steps)
+                        }
+                        else -> {
+                            return OfflineSolution(query = query, category = "Matrix Analysis", mainResult = "Rank = ${mat.rank()}, Trace = ${try { mat.trace() } catch(e: Exception) { "N/A" }}", steps = listOf(SolutionStep("Matrix Grid", mat.formatString())))
+                        }
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Fallback
+        }
+
         return OfflineSolution(
             query = query,
             category = "Matrix Engine",
-            mainResult = "Matrix result computed offline",
+            mainResult = "Matrix command processed",
             steps = listOf(
-                SolutionStep("Matrix Operation", "Use Matrix Tab for full interactive matrix grid computation or det([ [1,2],[3,4] ]) in CAS.")
+                SolutionStep("Matrix Operation", "Use Matrix Tab for interactive grid analysis, or 'matrix det [[1,2],[3,4]]' for command solving.")
             )
         )
     }
 
     private fun solveVectorCommand(query: String): OfflineSolution {
+        val lower = query.lowercase().trim()
+        val nums = query.replace("(", " ").replace(")", " ").replace(",", " ")
+            .split(" ").mapNotNull { it.trim().toDoubleOrNull() }
+
+        val steps = mutableListOf<SolutionStep>()
+
+        if (nums.size >= 6) {
+            val v1 = MatrixVectorEngine.Vector3D(nums[0], nums[1], nums[2])
+            val v2 = MatrixVectorEngine.Vector3D(nums[3], nums[4], nums[5])
+
+            when {
+                lower.contains("dot") -> {
+                    val d = v1.dot(v2)
+                    steps.add(SolutionStep("Vector 1", v1.formatString()))
+                    steps.add(SolutionStep("Vector 2", v2.formatString()))
+                    steps.add(SolutionStep("Dot Product Formula", "u · v = u_x v_x + u_y v_y + u_z v_z"))
+                    return OfflineSolution(query = query, category = "Vector Dot Product", mainResult = "u · v = %.4f".format(d), steps = steps)
+                }
+                lower.contains("cross") -> {
+                    val c = v1.cross(v2)
+                    steps.add(SolutionStep("Vector 1", v1.formatString()))
+                    steps.add(SolutionStep("Vector 2", v2.formatString()))
+                    steps.add(SolutionStep("Cross Product Formula", "u × v"))
+                    return OfflineSolution(query = query, category = "Vector Cross Product", mainResult = "u × v = ${c.formatString()}", steps = steps)
+                }
+                lower.contains("angle") -> {
+                    val angRad = v1.angleWith(v2)
+                    val angDeg = Math.toDegrees(angRad)
+                    steps.add(SolutionStep("Vector 1", v1.formatString()))
+                    steps.add(SolutionStep("Vector 2", v2.formatString()))
+                    return OfflineSolution(query = query, category = "Vector Angle", mainResult = "θ = %.2f° (%.4f rad)".format(angDeg, angRad), steps = steps)
+                }
+            }
+        } else if (nums.size >= 3) {
+            val v = MatrixVectorEngine.Vector3D(nums[0], nums[1], nums[2])
+            val mag = v.magnitude()
+            val unitV = v.unitVector()
+            steps.add(SolutionStep("Vector", v.formatString()))
+            steps.add(SolutionStep("Magnitude |v|", "%.4f".format(mag)))
+            steps.add(SolutionStep("Unit Vector", unitV.formatString()))
+            return OfflineSolution(query = query, category = "Vector Properties", mainResult = "|v| = %.4f".format(mag), steps = steps)
+        }
+
         return OfflineSolution(
             query = query,
             category = "Vector Engine",
             mainResult = "Vector result computed offline",
             steps = listOf(
-                SolutionStep("Vector Operations", "Use 3D Vector Tab for dot, cross products, and angle calculations.")
+                SolutionStep("Vector Operations", "Use 'vector dot (1,2,3) (4,5,6)' or 'vector cross (1,2,3) (4,5,6)'")
             )
         )
     }
@@ -313,15 +402,27 @@ object OfflineMathEngine {
         val fromUnit = parts.getOrNull(2) ?: "km"
         val toUnit = parts.getOrNull(4) ?: "mi"
 
-        val converted = UnitCurrencyConverter.convert(valDouble, UnitCategory.LENGTH, fromUnit, toUnit)
+        var matchedCategory = UnitCategory.LENGTH
+        for ((cat, unitList) in UnitCurrencyConverter.UNITS) {
+            if (unitList.any { it.symbol.lowercase() == fromUnit || it.name.lowercase().contains(fromUnit) }) {
+                matchedCategory = cat
+                break
+            }
+        }
+        if (fromUnit in listOf("c", "f", "k", "°c", "°f", "celsius", "fahrenheit", "kelvin")) {
+            matchedCategory = UnitCategory.TEMPERATURE
+        }
+
+        val converted = UnitCurrencyConverter.convert(valDouble, matchedCategory, fromUnit, toUnit)
         val resFormatted = "%.4f %s".format(converted, toUnit)
 
         return OfflineSolution(
             query = query,
-            category = "Unit Converter",
+            category = "Unit Converter (${matchedCategory.title})",
             mainResult = "$valDouble $fromUnit = $resFormatted",
             steps = listOf(
-                SolutionStep("Conversion", "$valDouble $fromUnit converted to $toUnit = $resFormatted")
+                SolutionStep("Conversion Category", matchedCategory.title),
+                SolutionStep("Conversion Result", "$valDouble $fromUnit converted to $toUnit = $resFormatted")
             )
         )
     }
@@ -360,3 +461,4 @@ object OfflineMathEngine {
         )
     }
 }
+

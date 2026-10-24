@@ -101,7 +101,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         icon = { Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(18.dp)) },
                                         selectedContentColor = MaterialTheme.colorScheme.primary,
-                                        unselectedContentColor = TextSecondary,
+                                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.testTag("nav_${item.name.lowercase()}")
                                     )
                                 }

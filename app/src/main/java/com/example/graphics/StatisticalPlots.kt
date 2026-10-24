@@ -9,11 +9,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
 enum class DistributionType { NORMAL, BINOMIAL, POISSON }
 
+@OptIn(ExperimentalTextApi::class)
 @Composable
 fun StatisticalDistributionPlot(
     type: DistributionType,
@@ -21,6 +24,8 @@ fun StatisticalDistributionPlot(
     param2: Double = 1.0, // std dev sigma or probability p
     modifier: Modifier = Modifier
 ) {
+    val textMeasurer = rememberTextMeasurer()
+
     Canvas(modifier = modifier.fillMaxSize().padding(16.dp)) {
         val width = size.width
         val height = size.height
@@ -29,22 +34,73 @@ fun StatisticalDistributionPlot(
             DistributionType.NORMAL -> {
                 val mu = param1
                 val sigma = if (param2 <= 0) 1.0 else param2
-                val minX = mu - 4 * sigma
-                val maxX = mu + 4 * sigma
+
+                // Fixed coordinate bounds [-10, 10] on X axis so mu shifts visibly
+                val minX = -10.0
+                val maxX = 10.0
+                val rangeX = maxX - minX
+
+                // Draw X Axis Baseline
+                val axisY = height * 0.85f
+                drawLine(
+                    color = Color.White.copy(alpha = 0.6f),
+                    start = Offset(0f, axisY),
+                    end = Offset(width, axisY),
+                    strokeWidth = 2f
+                )
+
+                // Tick marks on X axis at -10, -5, 0, 5, 10 and mu
+                listOf(-10.0, -5.0, 0.0, 5.0, 10.0).forEach { xMark ->
+                    val xPx = ((xMark - minX) / rangeX * width).toFloat()
+                    if (xPx in 0f..width) {
+                        drawLine(
+                            color = Color.Gray.copy(alpha = 0.5f),
+                            start = Offset(xPx, axisY - 5f),
+                            end = Offset(xPx, axisY + 5f),
+                            strokeWidth = 1.5f
+                        )
+                        drawText(
+                            textMeasurer = textMeasurer,
+                            text = xMark.toInt().toString(),
+                            style = TextStyle(color = Color.LightGray, fontSize = 10.sp),
+                            topLeft = Offset(xPx - 10f, axisY + 8f)
+                        )
+                    }
+                }
+
+                // Draw Mean mu line
+                val muPx = ((mu - minX) / rangeX * width).toFloat()
+                if (muPx in 0f..width) {
+                    drawLine(
+                        color = Color(0xFFFFB300),
+                        start = Offset(muPx, 0f),
+                        end = Offset(muPx, axisY),
+                        strokeWidth = 2f
+                    )
+                    drawText(
+                        textMeasurer = textMeasurer,
+                        text = "μ = %.2f".format(mu),
+                        style = TextStyle(color = Color(0xFFFFB300), fontSize = 11.sp),
+                        topLeft = Offset((muPx + 4f).coerceAtMost(width - 60f), 10f)
+                    )
+                }
 
                 val path = Path()
                 val fillPath = Path()
                 var first = true
 
-                val points = 200
-                fillPath.moveTo(0f, height)
+                val points = 300
+                fillPath.moveTo(0f, axisY)
+
+                val maxPdfY = 1.0 / (sigma * sqrt(2 * PI))
 
                 for (i in 0..points) {
-                    val x = minX + (i.toDouble() / points) * (maxX - minX)
+                    val x = minX + (i.toDouble() / points) * rangeX
                     val pdf = (1.0 / (sigma * sqrt(2 * PI))) * exp(-0.5 * ((x - mu) / sigma).pow(2))
 
                     val px = (i.toFloat() / points) * width
-                    val py = height - (pdf.toFloat() * height * 0.8f * sigma.toFloat())
+                    // Scale height relative to maximum theoretical PDF
+                    val py = axisY - (pdf / maxPdfY * axisY * 0.85).toFloat()
 
                     if (first) {
                         path.moveTo(px, py)
@@ -55,11 +111,19 @@ fun StatisticalDistributionPlot(
                         fillPath.lineTo(px, py)
                     }
                 }
-                fillPath.lineTo(width, height)
+                fillPath.lineTo(width, axisY)
                 fillPath.close()
 
                 drawPath(fillPath, color = Color(0xFF00E5FF).copy(alpha = 0.2f))
-                drawPath(path, color = Color(0xFF00E5FF), style = Stroke(width = 3f))
+                drawPath(path, color = Color(0xFF00E5FF), style = Stroke(width = 3.5f))
+
+                // Legend Text
+                drawText(
+                    textMeasurer = textMeasurer,
+                    text = "Normal Distribution: μ = %.2f, σ = %.2f (Peak Height = %.4f)".format(mu, sigma, maxPdfY),
+                    style = TextStyle(color = Color(0xFF00E5FF), fontSize = 12.sp),
+                    topLeft = Offset(10f, axisY - 30f)
+                )
             }
             DistributionType.BINOMIAL -> {
                 val n = param1.toInt().coerceIn(1, 50)

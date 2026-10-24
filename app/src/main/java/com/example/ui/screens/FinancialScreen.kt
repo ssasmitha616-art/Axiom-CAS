@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -51,8 +52,11 @@ fun FinancialScreen(
     var initialInv by remember { mutableStateOf("100000") }
     var discountRate by remember { mutableStateOf("10") }
     var cashFlowsText by remember { mutableStateOf("25000, 30000, 35000, 40000, 45000") }
-    var npvResult by remember { mutableStateOf("") }
-    var irrResult by remember { mutableStateOf("") }
+    var npvValue by remember { mutableStateOf<Double?>(null) }
+    var irrValue by remember { mutableStateOf<Double?>(null) }
+    var piValue by remember { mutableStateOf<Double?>(null) }
+    var paybackValue by remember { mutableStateOf<Double?>(null) }
+    var breakdownList by remember { mutableStateOf<List<CashFlowYearDetail>>(emptyList()) }
 
     // Black-Scholes Options State
     var spotPrice by remember { mutableStateOf("100.0") }
@@ -105,7 +109,7 @@ fun FinancialScreen(
                 0 -> {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Text("Time Value of Money (TVM)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Text("Leave ONE field empty and tap Calculate to solve for it.", fontSize = 12.sp, color = TextSecondary)
+                        Text("Leave ONE field empty and tap Calculate to solve for it.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(16.dp))
 
                         OutlinedTextField(value = nVal, onValueChange = { nVal = it }, label = { Text("N (Periods / Months)") }, modifier = Modifier.fillMaxWidth())
@@ -138,7 +142,7 @@ fun FinancialScreen(
                                     tvmResult = "Error: ${e.localizedMessage}"
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = DarkBackground),
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = Color.Black),
                             modifier = Modifier.fillMaxWidth().testTag("tvm_solve_button")
                         ) {
                             Text("Calculate TVM", fontWeight = FontWeight.Bold)
@@ -218,6 +222,7 @@ fun FinancialScreen(
                 2 -> {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Text("Cash Flow Analysis (NPV & IRR)", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+                        Text("Evaluates Net Present Value, Internal Rate of Return & Discounted Cash Flows.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         OutlinedTextField(value = initialInv, onValueChange = { initialInv = it }, label = { Text("Initial Outflow ($)") }, modifier = Modifier.fillMaxWidth())
@@ -233,18 +238,29 @@ fun FinancialScreen(
 
                                 val npv = CashFlowAnalytics.calculateNPV(r, inv, cfs)
                                 val irr = CashFlowAnalytics.calculateIRR(inv, cfs)
+                                val pi = CashFlowAnalytics.calculateProfitabilityIndex(r, inv, cfs)
+                                val payback = CashFlowAnalytics.calculatePaybackPeriod(inv, cfs)
+                                val breakdown = CashFlowAnalytics.generateYearlyBreakdown(r, inv, cfs)
 
-                                npvResult = "NPV: $%.2f".format(npv)
-                                irrResult = "IRR: %.2f%%".format(irr)
-                                CalculationHistoryManager.addRecord(context, "NPV/IRR Analysis", "$npvResult | $irrResult", "Finance")
+                                npvValue = npv
+                                irrValue = irr
+                                piValue = pi
+                                paybackValue = payback
+                                breakdownList = breakdown
+
+                                CalculationHistoryManager.addRecord(context, "NPV/IRR Analysis", "NPV = $%.2f | IRR = %.2f%%".format(npv, irr), "Finance")
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = DarkBackground),
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = Color.Black),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Analyze Cash Flow", fontWeight = FontWeight.Bold)
+                            Text("Calculate NPV & IRR", fontWeight = FontWeight.Bold)
                         }
 
-                        if (npvResult.isNotEmpty()) {
+                        npvValue?.let { npv ->
+                            val irr = irrValue ?: 0.0
+                            val pi = piValue ?: 0.0
+                            val payback = paybackValue ?: 0.0
+
                             Spacer(modifier = Modifier.height(16.dp))
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(16.dp)) {
@@ -253,12 +269,57 @@ fun FinancialScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(npvResult, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                        IconButton(onClick = { shareText("Cash Flow Analysis:\n$npvResult\n$irrResult") }) {
+                                        Text("NPV & IRR SUMMARY", fontWeight = FontWeight.Bold, color = AmberGold, fontSize = 13.sp)
+                                        IconButton(onClick = {
+                                            shareText("Cash Flow Analysis:\nNPV: $%.2f\nIRR: %.2f%%\nProfitability Index: %.2f\nPayback Period: %.2f Years".format(npv, irr, pi, payback))
+                                        }) {
                                             Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.primary)
                                         }
                                     }
-                                    Text(irrResult, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AmberGold)
+
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Column {
+                                            Text("Net Present Value (NPV):", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("$%.2f".format(npv), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace)
+                                        }
+                                        Column {
+                                            Text("Internal Rate of Return (IRR):", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("%.2f%%".format(irr), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = AmberGold, fontFamily = FontFamily.Monospace)
+                                        }
+                                    }
+
+                                    Divider(modifier = Modifier.padding(vertical = 12.dp))
+
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("Profitability Index (PI): %.2f".format(pi), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("Payback: %.2f Years".format(payback), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Text("DISCOUNTED CASH FLOW BREAKDOWN:", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        breakdownList.forEach { item ->
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.surface,
+                                                shape = RoundedCornerShape(6.dp),
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text("Yr ${item.year}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp)
+                                                    Text("Inflow: $%.2f".format(item.cashFlow), fontSize = 13.sp, fontFamily = FontFamily.Monospace)
+                                                    Text("PV: $%.2f".format(item.discountedValue), fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = AmberGold)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -268,7 +329,7 @@ fun FinancialScreen(
                     // Black-Scholes Options Pricing & Greeks
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                         Text("Black-Scholes Options & Greeks", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        Text("Calculate European Call/Put option prices & risk sensitivities.", fontSize = 12.sp, color = TextSecondary)
+                        Text("Calculate European Call/Put option prices & risk sensitivities.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -296,7 +357,7 @@ fun FinancialScreen(
                                 optionRes = res
                                 CalculationHistoryManager.addRecord(context, "Option S=$s K=$k", "Call $%.2f | Put $%.2f".format(res.callPrice, res.putPrice), "Finance")
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = DarkBackground),
+                            colors = ButtonDefaults.buttonColors(containerColor = AmberGold, contentColor = Color.Black),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Calculate Option Pricing", fontWeight = FontWeight.Bold)
@@ -327,7 +388,7 @@ fun FinancialScreen(
                                         Text("Put Price: $%.4f".format(res.putPrice), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AmberGold, fontFamily = FontFamily.Monospace)
                                     }
                                     Divider(modifier = Modifier.padding(vertical = 10.dp))
-                                    Text("OPTION GREEKS (SENSITIVITIES):", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = TextSecondary)
+                                    Text("OPTION GREEKS (SENSITIVITIES):", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text("Delta (Call): %.4f | Delta (Put): %.4f".format(res.deltaCall, res.deltaPut), fontSize = 13.sp, fontFamily = FontFamily.Monospace)
                                     Text("Gamma: %.6f".format(res.gamma), fontSize = 13.sp, fontFamily = FontFamily.Monospace)

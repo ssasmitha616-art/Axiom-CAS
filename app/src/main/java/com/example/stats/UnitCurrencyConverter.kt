@@ -47,6 +47,11 @@ object UnitCurrencyConverter {
             ConversionUnit("Ounces", "oz", 0.0283495),
             ConversionUnit("Metric Tons", "t", 1000.0)
         ),
+        UnitCategory.TEMPERATURE to listOf(
+            ConversionUnit("Celsius", "°C", 1.0),
+            ConversionUnit("Fahrenheit", "°F", 1.0),
+            ConversionUnit("Kelvin", "K", 1.0)
+        ),
         UnitCategory.PRESSURE to listOf(
             ConversionUnit("Pascals", "Pa", 1.0),
             ConversionUnit("Kilopascals", "kPa", 1000.0),

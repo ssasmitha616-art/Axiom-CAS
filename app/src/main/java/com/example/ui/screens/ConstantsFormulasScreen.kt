@@ -155,7 +155,7 @@ fun ConstantCard(item: ScientificConstant) {
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            Text(item.description, fontSize = 13.sp, color = TextSecondary)
+            Text(item.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -227,7 +227,7 @@ fun FormulaCard(item: FormulaItem) {
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(item.description, fontSize = 13.sp, color = TextSecondary)
+            Text(item.description, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(modifier = Modifier.height(4.dp))
             Text("Variables: ${item.variables}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
 

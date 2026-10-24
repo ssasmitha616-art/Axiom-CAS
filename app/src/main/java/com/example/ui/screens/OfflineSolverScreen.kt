@@ -82,7 +82,7 @@ fun OfflineSolverScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text("Offline Smart Math Command Solver", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-        Text("100% Offline worked math solutions. Type any command or expression.", fontSize = 12.sp, color = TextSecondary)
+        Text("100% Offline worked math solutions. Type any command or expression.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -146,7 +146,7 @@ fun OfflineSolverScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Text("COMMAND: ${sol.query}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = TextSecondary)
+                    Text("COMMAND: ${sol.query}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -194,7 +194,7 @@ fun OfflineSolverScreen(
 
                     if (sol.tips.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
-                        Text("Note: ${sol.tips}", fontSize = 12.sp, color = TextSecondary)
+                        Text("Note: ${sol.tips}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

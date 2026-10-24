@@ -26,11 +26,11 @@ fun StatsRegressionScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
     ) {
-        Text("Statistical Regression & Curve Fitting", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Enter dataset (x, y) coordinates per line.", fontSize = 12.sp, color = TextSecondary)
+        Text("Statistical Regression & Curve Fitting", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Enter dataset (x, y) coordinates per line.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -81,7 +81,7 @@ fun StatsRegressionScreen(
                 }
                 regResult = RegressionEngine.fit(points, regType)
             },
-            colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = DarkBackground),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
             modifier = Modifier.fillMaxWidth().testTag("fit_curve_button")
         ) {
             Text("Fit Regression Model", fontWeight = FontWeight.Bold)
@@ -90,7 +90,7 @@ fun StatsRegressionScreen(
         regResult?.let { res ->
             Spacer(modifier = Modifier.height(16.dp))
             Card(
-                colors = CardDefaults.cardColors(containerColor = DarkSurface),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {

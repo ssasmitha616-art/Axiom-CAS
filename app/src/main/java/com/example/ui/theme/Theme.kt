@@ -28,7 +28,8 @@ fun AxiomTheme(
             onPrimary = Color.White,
             onSecondary = Color.Black,
             onBackground = LightTextPrimary,
-            onSurface = LightTextPrimary
+            onSurface = LightTextPrimary,
+            onSurfaceVariant = LightTextSecondary
         )
         ThemeMode.CYBERPUNK -> darkColorScheme(
             primary = primaryAccent,
@@ -40,7 +41,8 @@ fun AxiomTheme(
             onPrimary = Color.Black,
             onSecondary = Color.Black,
             onBackground = TextPrimary,
-            onSurface = TextPrimary
+            onSurface = TextPrimary,
+            onSurfaceVariant = TextSecondary
         )
         ThemeMode.SOLARIZED -> darkColorScheme(
             primary = primaryAccent,
@@ -52,7 +54,8 @@ fun AxiomTheme(
             onPrimary = Color.Black,
             onSecondary = Color.White,
             onBackground = Color(0xFF93A1A1),
-            onSurface = Color(0xFF839496)
+            onSurface = Color(0xFF839496),
+            onSurfaceVariant = Color(0xFF657B83)
         )
         ThemeMode.DARK -> darkColorScheme(
             primary = primaryAccent,
@@ -64,7 +67,8 @@ fun AxiomTheme(
             onPrimary = DarkBackground,
             onSecondary = DarkBackground,
             onBackground = TextPrimary,
-            onSurface = TextPrimary
+            onSurface = TextPrimary,
+            onSurfaceVariant = TextSecondary
         )
     }
 

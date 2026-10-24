@@ -61,7 +61,38 @@ fun Graph2DView(
             val originX = width / 2f + offsetX
             val originY = height / 2f + offsetY
 
-            // 1. Draw Grid Lines and Axes
+            val isAnyPolar = functions.any { it.isPolar }
+
+            if (isAnyPolar) {
+                // Draw Concentric Polar Grid Circles and Radial Rays
+                val maxRadius = max(width, height)
+                val radiusStep = scaleX
+                var rPx = radiusStep
+                while (rPx < maxRadius) {
+                    drawCircle(
+                        color = Color.Gray.copy(alpha = 0.15f),
+                        radius = rPx,
+                        center = Offset(originX, originY),
+                        style = Stroke(width = 1f)
+                    )
+                    rPx += radiusStep
+                }
+
+                // Draw 12 radial spokes (every 30 degrees)
+                for (angleDeg in 0 until 360 step 30) {
+                    val rad = Math.toRadians(angleDeg.toDouble())
+                    val dx = (cos(rad) * maxRadius).toFloat()
+                    val dy = (sin(rad) * maxRadius).toFloat()
+                    drawLine(
+                        color = Color.Gray.copy(alpha = 0.15f),
+                        start = Offset(originX, originY),
+                        end = Offset(originX + dx, originY - dy),
+                        strokeWidth = 1f
+                    )
+                }
+            }
+
+            // Draw Cartesian Grid Lines and Axes
             val minXUnit = floor((-originX) / scaleX).toInt() - 2
             val maxXUnit = ceil((width - originX) / scaleX).toInt() + 2
             val minYUnit = floor((originY - height) / scaleY).toInt() - 2
@@ -113,7 +144,7 @@ fun Graph2DView(
                 }
             }
 
-            // 2. Plot Functions
+            // Plot Functions
             for (fn in functions) {
                 if (fn.expressionStr.isBlank()) continue
                 try {
@@ -123,21 +154,38 @@ fun Graph2DView(
                         // Polar Plot r = f(theta)
                         val polarPath = Path()
                         var first = true
-                        val thetaSteps = 360
+                        val thetaSteps = 720 // High resolution 2 full turns (0 to 4π)
+                        val maxTheta = 4.0 * PI
+
                         for (i in 0..thetaSteps) {
-                            val theta = (i / 180.0) * PI
-                            val r = try { parsedExpr.evaluate(mapOf("theta" to theta, "t" to theta)) } catch (e: Exception) { Double.NaN }
+                            val theta = (i.toDouble() / thetaSteps) * maxTheta
+                            // Map 'theta', 't', 'x', 'θ' so expressions like 'sin(x)', '2*sin(4*theta)', 'sin(t)' all work!
+                            val vars = mapOf(
+                                "theta" to theta,
+                                "t" to theta,
+                                "x" to theta,
+                                "θ" to theta
+                            )
+                            val r = try { parsedExpr.evaluate(vars) } catch (e: Exception) { Double.NaN }
+
                             if (!r.isNaN() && !r.isInfinite()) {
                                 val xVal = r * cos(theta)
                                 val yVal = r * sin(theta)
                                 val px = originX + (xVal * scaleX).toFloat()
                                 val py = originY - (yVal * scaleY).toFloat()
-                                if (first) {
-                                    polarPath.moveTo(px, py)
-                                    first = false
+
+                                if (px in -2000f..(width + 2000f) && py in -2000f..(height + 2000f)) {
+                                    if (first) {
+                                        polarPath.moveTo(px, py)
+                                        first = false
+                                    } else {
+                                        polarPath.lineTo(px, py)
+                                    }
                                 } else {
-                                    polarPath.lineTo(px, py)
+                                    first = true
                                 }
+                            } else {
+                                first = true
                             }
                         }
                         drawPath(polarPath, color = fn.color, style = Stroke(width = 3.5f))
@@ -150,7 +198,8 @@ fun Graph2DView(
                         for (pxStep in 0..sampleCount) {
                             val px = pxStep * 2f
                             val xVal = ((px - originX) / scaleX).toDouble()
-                            val yVal = try { parsedExpr.evaluate(mapOf("x" to xVal)) } catch (e: Exception) { Double.NaN }
+                            val vars = mapOf("x" to xVal, "t" to xVal, "theta" to xVal, "θ" to xVal)
+                            val yVal = try { parsedExpr.evaluate(vars) } catch (e: Exception) { Double.NaN }
 
                             if (!yVal.isNaN() && !yVal.isInfinite()) {
                                 val py = originY - (yVal * scaleY).toFloat()
@@ -178,7 +227,7 @@ fun Graph2DView(
                             for (pxStep in 0..sampleCount) {
                                 val px = pxStep * 2f
                                 val xVal = ((px - originX) / scaleX).toDouble()
-                                val dyVal = try { diffExpr.evaluate(mapOf("x" to xVal)) } catch (e: Exception) { Double.NaN }
+                                val dyVal = try { diffExpr.evaluate(mapOf("x" to xVal, "t" to xVal, "theta" to xVal, "θ" to xVal)) } catch (e: Exception) { Double.NaN }
                                 if (!dyVal.isNaN() && !dyVal.isInfinite()) {
                                     val py = originY - (dyVal * scaleY).toFloat()
                                     if (py in -1000f..(height + 1000f)) {
@@ -199,7 +248,7 @@ fun Graph2DView(
                         }
                     }
                 } catch (e: Exception) {
-                    // Ignore syntax errors during typing
+                    // Ignore syntax errors while typing
                 }
             }
         }

@@ -73,7 +73,7 @@ fun MathDisplay(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No previous calculations yet", color = TextSecondary, fontSize = 13.sp)
+                Text("No previous calculations yet", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
             }
         } else {
             LazyColumn(
@@ -100,7 +100,7 @@ fun MathDisplay(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.expression,
-                                    color = TextSecondary,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontSize = 13.sp,
                                     fontFamily = FontFamily.Monospace
                                 )
@@ -114,10 +114,10 @@ fun MathDisplay(
                             }
                             Row {
                                 IconButton(onClick = { copyToClipboard(item.result) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy Result", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy Result", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = { shareRecord(item) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Share, contentDescription = "Share", tint = TextSecondary, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = { onDeleteHistoryItem(item) }, modifier = Modifier.size(32.dp)) {
                                     Icon(Icons.Default.Delete, contentDescription = "Delete", tint = CoralRed.copy(alpha = 0.8f), modifier = Modifier.size(16.dp))

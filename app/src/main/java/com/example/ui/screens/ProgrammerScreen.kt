@@ -125,7 +125,7 @@ fun ProgrammerScreen(
                 }
                 1 -> {
                     Text("IEEE 754 Floating-Point Inspector", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                    Text("Inspect Sign, Exponent, and Mantissa bits.", fontSize = 12.sp, color = TextSecondary)
+                    Text("Inspect Sign, Exponent, and Mantissa bits.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -155,7 +155,7 @@ fun ProgrammerScreen(
                                 Text(inspect.exponentBits, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
                             }
                             Column {
-                                Text("Mantissa / Fraction (52b):", fontWeight = FontWeight.Bold, color = TextSecondary)
+                                Text("Mantissa / Fraction (52b):", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(inspect.mantissaBits, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
                             }
 
