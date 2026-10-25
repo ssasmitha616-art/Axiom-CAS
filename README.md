@@ -109,6 +109,12 @@ Axiom Studio is an all-in-one, high-performance mathematical, scientific, financ
 4. **Run on Emulator or Device**:
    - Press **Shift + F10** or click the **Run** button in Android Studio.
 
+### 🤖 Automatic GitHub Actions CI/CD Build (APKs)
+This repository includes an automated GitHub Actions CI/CD workflow (`.github/workflows/build.yml`).
+- Every `git push` or `pull request` automatically builds **Debug APK** and **Release APK**.
+- You can also manually trigger a build from GitHub under **Actions** $\to$ **Android APK CI/CD Build** $\to$ **Run workflow**.
+- Compiled APK files can be downloaded directly from the **Artifacts** section of any completed GitHub Actions workflow run.
+
 ---
 
 ## 📜 Commercial Ownership & Licensing

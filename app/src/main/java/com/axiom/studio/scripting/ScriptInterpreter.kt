@@ -68,7 +68,7 @@ class ScriptInterpreter {
                 val startVal = evaluateExpr(rangeArgs[0]).toInt()
                 val endVal = evaluateExpr(rangeArgs.getOrElse(1) { "0" }).toInt()
 
-                // Collect indented block lines
+                val baseIndent = getIndentLevel(rawLine)
                 val blockLines = mutableListOf<String>()
                 lineIdx++
                 while (lineIdx < lines.size) {
@@ -77,7 +77,7 @@ class ScriptInterpreter {
                         lineIdx++
                         continue
                     }
-                    if (nextLine.startsWith(" ") || nextLine.startsWith("\t")) {
+                    if (getIndentLevel(nextLine) > baseIndent) {
                         blockLines.add(nextLine)
                         lineIdx++
                     } else {
@@ -97,7 +97,7 @@ class ScriptInterpreter {
             if (lineWithoutComment.startsWith("if ")) {
                 val conditionStr = lineWithoutComment.substringAfter("if ").trimEnd(':').trim()
 
-                // Collect indented block lines
+                val baseIndent = getIndentLevel(rawLine)
                 val blockLines = mutableListOf<String>()
                 lineIdx++
                 while (lineIdx < lines.size) {
@@ -106,7 +106,7 @@ class ScriptInterpreter {
                         lineIdx++
                         continue
                     }
-                    if (nextLine.startsWith(" ") || nextLine.startsWith("\t")) {
+                    if (getIndentLevel(nextLine) > baseIndent) {
                         blockLines.add(nextLine)
                         lineIdx++
                     } else {
@@ -135,6 +135,16 @@ class ScriptInterpreter {
 
             lineIdx++
         }
+    }
+
+    private fun getIndentLevel(line: String): Int {
+        var count = 0
+        for (ch in line) {
+            if (ch == ' ') count++
+            else if (ch == '\t') count += 4
+            else break
+        }
+        return count
     }
 
     private fun handlePrint(content: String) {

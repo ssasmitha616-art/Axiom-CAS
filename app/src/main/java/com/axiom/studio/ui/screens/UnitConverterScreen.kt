@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.*
@@ -21,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,15 @@ fun UnitConverterScreen(
     var inputVal by remember { mutableStateOf("100") }
 
     val catUnits = UnitCurrencyConverter.UNITS[category] ?: emptyList()
-    var fromUnit by remember(category) { mutableStateOf(catUnits.firstOrNull()?.symbol ?: "m") }
-    var toUnit by remember(category) { mutableStateOf(catUnits.getOrNull(1)?.symbol ?: "km") }
+    var fromUnit by remember { mutableStateOf("m") }
+    var toUnit by remember { mutableStateOf("km") }
+
+    // When category changes, reset fromUnit and toUnit to valid units for the category
+    LaunchedEffect(category) {
+        val units = UnitCurrencyConverter.UNITS[category] ?: emptyList()
+        fromUnit = units.firstOrNull()?.symbol ?: ""
+        toUnit = units.getOrNull(1)?.symbol ?: units.firstOrNull()?.symbol ?: ""
+    }
 
     var fromExpanded by remember { mutableStateOf(false) }
     var toExpanded by remember { mutableStateOf(false) }
@@ -48,12 +57,13 @@ fun UnitConverterScreen(
     // Timezone specific states
     var timeInput by remember { mutableStateOf("14:30") } // HH:mm
     var fromTz by remember { mutableStateOf(UnitCurrencyConverter.TIMEZONES[0]) }
-    var toTz by remember { mutableStateOf(UnitCurrencyConverter.TIMEZONES[4]) }
+    var toTz by remember { mutableStateOf(UnitCurrencyConverter.TIMEZONES[1]) }
     var fromTzExpanded by remember { mutableStateOf(false) }
     var toTzExpanded by remember { mutableStateOf(false) }
 
     val valDouble = inputVal.toDoubleOrNull() ?: 0.0
     val convertedVal = UnitCurrencyConverter.convert(valDouble, category, fromUnit, toUnit)
+    val formulaDisplay = UnitCurrencyConverter.getFormulaDisplay(category, fromUnit, toUnit)
 
     fun copyToClipboard(text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -79,6 +89,7 @@ fun UnitConverterScreen(
             .verticalScroll(rememberScrollState())
     ) {
         Text("Smart Multi-Category Converter", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Supports Length, Mass, Temp, Currency, Timezones, Bandwidth, Fuel & more.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(12.dp))
 
         // Category Chips
@@ -86,13 +97,13 @@ fun UnitConverterScreen(
             items(UnitCategory.values()) { cat ->
                 FilterChip(
                     selected = category == cat,
-                    onClick = {
-                        category = cat
-                        val newUnits = UnitCurrencyConverter.UNITS[cat] ?: emptyList()
-                        fromUnit = newUnits.firstOrNull()?.symbol ?: ""
-                        toUnit = newUnits.getOrNull(1)?.symbol ?: ""
-                    },
-                    label = { Text(cat.title) }
+                    onClick = { category = cat },
+                    label = { Text(cat.title) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = AmberGold,
+                        selectedLabelColor = DarkBackground
+                    ),
+                    modifier = Modifier.testTag("unit_cat_${cat.name.lowercase()}")
                 )
             }
         }
@@ -101,14 +112,14 @@ fun UnitConverterScreen(
 
         if (category == UnitCategory.TIMEZONE) {
             // Timezone Converter UI
-            Text("Timezone Converter", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text("Global Timezone Converter", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = timeInput,
                 onValueChange = { timeInput = it },
                 label = { Text("Time (24-hour HH:mm, e.g. 14:30)") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("time_input_field"),
                 singleLine = true
             )
 
@@ -129,7 +140,7 @@ fun UnitConverterScreen(
                         value = fromTz.first,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("From Zone") },
+                        label = { Text("From Timezone") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fromTzExpanded) },
                         modifier = Modifier.menuAnchor()
                     )
@@ -150,12 +161,15 @@ fun UnitConverterScreen(
                 }
 
                 // Swap Button
-                IconButton(onClick = {
-                    val temp = fromTz
-                    fromTz = toTz
-                    toTz = temp
-                }) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = "Swap Timezones", tint = MaterialTheme.colorScheme.primary)
+                IconButton(
+                    onClick = {
+                        val temp = fromTz
+                        fromTz = toTz
+                        toTz = temp
+                    },
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = "Swap Timezones", tint = AmberGold)
                 }
 
                 // To Timezone Dropdown
@@ -168,7 +182,7 @@ fun UnitConverterScreen(
                         value = toTz.first,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("To Zone") },
+                        label = { Text("To Timezone") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = toTzExpanded) },
                         modifier = Modifier.menuAnchor()
                     )
@@ -206,7 +220,7 @@ fun UnitConverterScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("CONVERTED TIME", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Text("CONVERTED TIME", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         Row {
                             IconButton(onClick = { copyToClipboard(tzResult) }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = MaterialTheme.colorScheme.primary)
@@ -219,9 +233,9 @@ fun UnitConverterScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = tzResult,
-                        fontSize = 28.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AmberGold,
                         fontFamily = FontFamily.Monospace
                     )
                 }
@@ -232,7 +246,7 @@ fun UnitConverterScreen(
                 value = inputVal,
                 onValueChange = { inputVal = it },
                 label = { Text("Input Value") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("unit_input_value"),
                 singleLine = true
             )
 
@@ -250,7 +264,7 @@ fun UnitConverterScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     OutlinedTextField(
-                        value = fromUnit,
+                        value = catUnits.find { it.symbol == fromUnit }?.name ?: fromUnit,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("From Unit") },
@@ -274,12 +288,15 @@ fun UnitConverterScreen(
                 }
 
                 // Swap Button
-                IconButton(onClick = {
-                    val temp = fromUnit
-                    fromUnit = toUnit
-                    toUnit = temp
-                }) {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = "Swap Units", tint = MaterialTheme.colorScheme.primary)
+                IconButton(
+                    onClick = {
+                        val temp = fromUnit
+                        fromUnit = toUnit
+                        toUnit = temp
+                    },
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
+                    Icon(Icons.Default.SwapHoriz, contentDescription = "Swap Units", tint = AmberGold)
                 }
 
                 // To Unit Dropdown
@@ -289,7 +306,7 @@ fun UnitConverterScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     OutlinedTextField(
-                        value = toUnit,
+                        value = catUnits.find { it.symbol == toUnit }?.name ?: toUnit,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("To Unit") },
@@ -315,7 +332,11 @@ fun UnitConverterScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            val numFormatted = "%.6f".format(convertedVal).trimEnd('0').trimEnd('.')
+            val numFormatted = if (convertedVal == convertedVal.toLong().toDouble()) {
+                convertedVal.toLong().toString()
+            } else {
+                "%.6f".format(convertedVal).trimEnd('0').trimEnd('.')
+            }
 
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -327,7 +348,7 @@ fun UnitConverterScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("CONVERTED RESULT", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Text("CONVERTED RESULT", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
                         Row {
                             IconButton(onClick = { copyToClipboard("$numFormatted $toUnit") }) {
                                 Icon(Icons.Default.ContentCopy, contentDescription = "Copy", tint = MaterialTheme.colorScheme.primary)
@@ -342,9 +363,22 @@ fun UnitConverterScreen(
                         text = "$numFormatted $toUnit",
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = AmberGold,
                         fontFamily = FontFamily.Monospace
                     )
+
+                    if (formulaDisplay.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Default.Info, contentDescription = "Formula", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(
+                                text = formulaDisplay,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                    }
                 }
             }
         }

@@ -40,6 +40,13 @@ object LinearAlgebra {
 
         fun transpose(): Matrix = Matrix(cols, rows) { r, c -> data[c][r] }
 
+        fun trace(): Double {
+            require(rows == cols) { "Trace requires a square matrix" }
+            var sum = 0.0
+            for (i in 0 until rows) sum += data[i][i]
+            return sum
+        }
+
         /**
          * Determinant via Gaussian Elimination LU decomposition
          */

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,13 +37,18 @@ fun OfflineSolverScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var commandInput by remember { mutableStateOf("solve 2x + 6 = 18") }
+    var commandInput by remember { mutableStateOf("solve x^2 - 5x + 6 = 0") }
     var solution by remember { mutableStateOf<OfflineSolution?>(OfflineMathEngine.solveCommand(commandInput)) }
 
     val presetCommands = listOf(
-        "solve 2x + 6 = 18",
+        "solve x^2 - 5x + 6 = 0",
+        "2x + 3y = 8, 4x - y = 2",
         "derive sin(x) + x^2",
         "integrate x^3 - 2x",
+        "lim x->0 sin(x)/x",
+        "15% of 250",
+        "circle r=5",
+        "gcd 24 36",
         "stats 12, 18, 25, 30, 42",
         "convert 100 km to mi",
         "constant c"
@@ -54,7 +59,7 @@ fun OfflineSolverScreen(
         commandInput = cmd
         val res = OfflineMathEngine.solveCommand(cmd)
         solution = res
-        CalculationHistoryManager.addRecord(context, cmd, res.mainResult, "Offline Solver")
+        CalculationHistoryManager.addRecord(context, cmd, res.mainResult, "Offline AI Solver")
     }
 
     fun copyToClipboard(text: String) {
@@ -68,7 +73,7 @@ fun OfflineSolverScreen(
         val stepsStr = sol.steps.joinToString("\n") { "• ${it.title}: ${it.detail}" }
         val sendIntent = Intent().apply {
             action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_TEXT, "Axiom Offline Math Solver:\nQuery: ${sol.query}\nResult: ${sol.mainResult}\n\nSteps:\n$stepsStr")
+            putExtra(Intent.EXTRA_TEXT, "Axiom Offline Math AI Solver:\nQuery: ${sol.query}\nResult: ${sol.mainResult}\n\nSteps:\n$stepsStr")
             type = "text/plain"
         }
         context.startActivity(Intent.createChooser(sendIntent, "Share Math Solution"))
@@ -81,8 +86,8 @@ fun OfflineSolverScreen(
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Offline Smart Math Command Solver", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-        Text("100% Offline worked math solutions. Type any command or expression.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Offline High-Speed Math AI Solver", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Solves algebra, calculus, systems of equations, geometry & stats in milliseconds offline.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -107,15 +112,16 @@ fun OfflineSolverScreen(
             OutlinedTextField(
                 value = commandInput,
                 onValueChange = { commandInput = it },
-                label = { Text("Command (e.g. solve 2x + 6 = 18)") },
-                modifier = Modifier.weight(1f),
+                label = { Text("Command or Math Problem") },
+                modifier = Modifier.weight(1f).testTag("offline_solver_input"),
                 singleLine = true
             )
             IconButton(
                 onClick = { runSolve(commandInput) },
-                colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primary)
+                colors = IconButtonDefaults.iconButtonColors(containerColor = AmberGold),
+                modifier = Modifier.testTag("offline_solve_button")
             ) {
-                Icon(Icons.Default.Send, contentDescription = "Solve", tint = MaterialTheme.colorScheme.onPrimary)
+                Icon(Icons.Default.Send, contentDescription = "Solve", tint = DarkBackground)
             }
         }
 
@@ -146,7 +152,7 @@ fun OfflineSolverScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Text("COMMAND: ${sol.query}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("QUERY: ${sol.query}", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -157,7 +163,7 @@ fun OfflineSolverScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            Text("ANSWER RESULT:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+                            Text("INSTANT ANSWER RESULT:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = sol.mainResult,

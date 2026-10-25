@@ -8,11 +8,11 @@ import kotlin.math.*
 sealed class Expression {
     data class Num(val value: Double) : Expression() {
         override fun toString(): String {
-            return if (value == value.toLong().toDouble()) {
+            return if (abs(value - value.toLong().toDouble()) < 1e-10) {
                 value.toLong().toString()
             } else {
                 val formatted = "%.6f".format(value).trimEnd('0').trimEnd('.')
-                if (formatted.isEmpty()) "0" else formatted
+                if (formatted.isEmpty() || formatted == "-0") "0" else formatted
             }
         }
     }
@@ -54,7 +54,14 @@ sealed class Expression {
     }
 
     data class MatrixExpr(val rows: Int, val cols: Int, val data: List<List<Expression>>) : Expression() {
-        override fun toString(): String = "Matrix(${rows}x${cols})"
+        override fun toString(): String {
+            val rowsStr = data.joinToString("; ") { row -> row.joinToString(", ") }
+            return "[$rowsStr]"
+        }
+    }
+
+    data class Eq(val left: Expression, val right: Expression) : Expression() {
+        override fun toString(): String = "$left = $right"
     }
 }
 
@@ -74,6 +81,7 @@ fun Expression.hasVariable(): Boolean {
         is Expression.Neg -> expr.hasVariable()
         is Expression.Func -> args.any { it.hasVariable() }
         is Expression.MatrixExpr -> data.any { row -> row.any { it.hasVariable() } }
+        is Expression.Eq -> left.hasVariable() || right.hasVariable()
     }
 }
 
@@ -115,6 +123,9 @@ fun Expression.evaluate(vars: Map<String, Double> = emptyMap()): Double {
                 "sinh" -> sinh(evaluatedArgs[0])
                 "cosh" -> cosh(evaluatedArgs[0])
                 "tanh" -> tanh(evaluatedArgs[0])
+                "sec" -> 1.0 / cos(evaluatedArgs[0])
+                "csc" -> 1.0 / sin(evaluatedArgs[0])
+                "cot" -> 1.0 / tan(evaluatedArgs[0])
                 "ln", "log" -> ln(evaluatedArgs[0])
                 "log10" -> log10(evaluatedArgs[0])
                 "sqrt" -> sqrt(evaluatedArgs[0])
@@ -128,6 +139,7 @@ fun Expression.evaluate(vars: Map<String, Double> = emptyMap()): Double {
             }
         }
         is Expression.MatrixExpr -> throw UnsupportedOperationException("Matrix expression cannot evaluate to scalar double directly")
+        is Expression.Eq -> left.evaluate(vars) - right.evaluate(vars)
     }
 }
 
@@ -146,11 +158,9 @@ private fun gamma(x: Double): Double {
         if (x == floor(x)) return Double.NaN
         return PI / (sin(PI * x) * gamma(1.0 - x))
     }
-    // Exact factorial for positive integers: Γ(n) = (n - 1)!
     if (x == floor(x) && x <= 170.0) {
         return factorial((x - 1.0).toInt())
     }
-    // Lanczos approximation (g = 7, N = 9)
     val p = doubleArrayOf(
         0.99999999999980993,
         676.5203681218851,
@@ -172,6 +182,104 @@ private fun gamma(x: Double): Double {
 }
 
 /**
+ * Expands products and powers of sums recursively.
+ */
+fun Expression.expand(): Expression {
+    return when (this) {
+        is Expression.Mul -> {
+            val l = left.expand()
+            val r = right.expand()
+            when {
+                l is Expression.Add -> Expression.Add(Expression.Mul(l.left, r).expand(), Expression.Mul(l.right, r).expand()).simplify()
+                r is Expression.Add -> Expression.Add(Expression.Mul(l, r.left).expand(), Expression.Mul(l, r.right).expand()).simplify()
+                l is Expression.Sub -> Expression.Sub(Expression.Mul(l.left, r).expand(), Expression.Mul(l.right, r).expand()).simplify()
+                r is Expression.Sub -> Expression.Sub(Expression.Mul(l, r.left).expand(), Expression.Mul(l, r.right).expand()).simplify()
+                else -> Expression.Mul(l, r).simplify()
+            }
+        }
+        is Expression.Pow -> {
+            val b = base.expand()
+            val e = exponent.simplify()
+            if (e is Expression.Num && e.value == 2.0) {
+                when (b) {
+                    is Expression.Add -> {
+                        // (x + y)^2 = x^2 + 2xy + y^2
+                        val x = b.left
+                        val y = b.right
+                        Expression.Add(
+                            Expression.Add(Expression.Pow(x, Expression.Num(2.0)), Expression.Mul(Expression.Num(2.0), Expression.Mul(x, y))),
+                            Expression.Pow(y, Expression.Num(2.0))
+                        ).expand()
+                    }
+                    is Expression.Sub -> {
+                        // (x - y)^2 = x^2 - 2xy + y^2
+                        val x = b.left
+                        val y = b.right
+                        Expression.Add(
+                            Expression.Sub(Expression.Pow(x, Expression.Num(2.0)), Expression.Mul(Expression.Num(2.0), Expression.Mul(x, y))),
+                            Expression.Pow(y, Expression.Num(2.0))
+                        ).expand()
+                    }
+                    else -> Expression.Pow(b, e)
+                }
+            } else {
+                Expression.Pow(b, e)
+            }
+        }
+        is Expression.Add -> Expression.Add(left.expand(), right.expand()).simplify()
+        is Expression.Sub -> Expression.Sub(left.expand(), right.expand()).simplify()
+        is Expression.Neg -> Expression.Neg(expr.expand()).simplify()
+        else -> this.simplify()
+    }
+}
+
+/**
+ * Factors quadratic and linear polynomial expressions.
+ */
+fun Expression.factor(): Expression {
+    val expr = this.expand().simplify()
+    // Quadratic factor check in variable 'x'
+    val (a, b, c) = extractQuadraticCoeffs(expr, "x")
+    if (a != null && b != null && c != null && a != 0.0) {
+        val disc = b * b - 4 * a * c
+        if (disc >= 0) {
+            val r1 = (-b + sqrt(disc)) / (2 * a)
+            val r2 = (-b - sqrt(disc)) / (2 * a)
+
+            val x = Expression.Var("x")
+            val factor1 = if (r1 == 0.0) x else Expression.Sub(x, Expression.Num(r1)).simplify()
+            val factor2 = if (r2 == 0.0) x else Expression.Sub(x, Expression.Num(r2)).simplify()
+
+            val prod = if (r1 == r2) Expression.Pow(factor1, Expression.Num(2.0)) else Expression.Mul(factor1, factor2)
+            return if (a == 1.0) prod else Expression.Mul(Expression.Num(a), prod)
+        }
+    }
+    return expr
+}
+
+private fun extractQuadraticCoeffs(expr: Expression, variable: String): Triple<Double?, Double?, Double?> {
+    return try {
+        val c = expr.evaluate(mapOf(variable to 0.0))
+        val f1 = expr.evaluate(mapOf(variable to 1.0))
+        val fMinus1 = expr.evaluate(mapOf(variable to -1.0))
+
+        val a = (f1 + fMinus1 - 2 * c) / 2.0
+        val b = (f1 - fMinus1) / 2.0
+
+        // Verification check at x = 2
+        val f2 = expr.evaluate(mapOf(variable to 2.0))
+        val f2Expected = a * 4.0 + b * 2.0 + c
+        if (abs(f2 - f2Expected) < 1e-6) {
+            Triple(a, b, c)
+        } else {
+            Triple(null, null, null)
+        }
+    } catch (e: Exception) {
+        Triple(null, null, null)
+    }
+}
+
+/**
  * Simplifies an AST expression symbolically.
  */
 fun Expression.simplify(): Expression {
@@ -184,6 +292,13 @@ fun Expression.simplify(): Expression {
                 l is Expression.Num && l.value == 0.0 -> r
                 r is Expression.Num && r.value == 0.0 -> l
                 l is Expression.Num && r is Expression.Num -> Expression.Num(l.value + r.value)
+                l == r -> Expression.Mul(Expression.Num(2.0), l).simplify()
+                l is Expression.Mul && l.left is Expression.Num && l.right == r ->
+                    Expression.Mul(Expression.Num(l.left.value + 1.0), r).simplify()
+                r is Expression.Mul && r.left is Expression.Num && r.right == l ->
+                    Expression.Mul(Expression.Num(r.left.value + 1.0), l).simplify()
+                l is Expression.Mul && r is Expression.Mul && l.right == r.right && l.left is Expression.Num && r.left is Expression.Num ->
+                    Expression.Mul(Expression.Num(l.left.value + r.left.value), l.right).simplify()
                 else -> Expression.Add(l, r)
             }
         }
@@ -195,6 +310,10 @@ fun Expression.simplify(): Expression {
                 l is Expression.Num && l.value == 0.0 -> Expression.Neg(r).simplify()
                 l == r -> Expression.Num(0.0)
                 l is Expression.Num && r is Expression.Num -> Expression.Num(l.value - r.value)
+                l is Expression.Mul && l.left is Expression.Num && l.right == r ->
+                    Expression.Mul(Expression.Num(l.left.value - 1.0), r).simplify()
+                l is Expression.Mul && r is Expression.Mul && l.right == r.right && l.left is Expression.Num && r.left is Expression.Num ->
+                    Expression.Mul(Expression.Num(l.left.value - r.left.value), l.right).simplify()
                 else -> Expression.Sub(l, r)
             }
         }
@@ -205,7 +324,14 @@ fun Expression.simplify(): Expression {
                 (l is Expression.Num && l.value == 0.0) || (r is Expression.Num && r.value == 0.0) -> Expression.Num(0.0)
                 l is Expression.Num && l.value == 1.0 -> r
                 r is Expression.Num && r.value == 1.0 -> l
+                l is Expression.Num && l.value == -1.0 -> Expression.Neg(r).simplify()
+                r is Expression.Num && r.value == -1.0 -> Expression.Neg(l).simplify()
                 l is Expression.Num && r is Expression.Num -> Expression.Num(l.value * r.value)
+                l == r -> Expression.Pow(l, Expression.Num(2.0))
+                l is Expression.Pow && l.base == r && l.exponent is Expression.Num ->
+                    Expression.Pow(l.base, Expression.Num(l.exponent.value + 1.0))
+                r is Expression.Pow && r.base == l && r.exponent is Expression.Num ->
+                    Expression.Pow(r.base, Expression.Num(r.exponent.value + 1.0))
                 else -> Expression.Mul(l, r)
             }
         }
@@ -217,6 +343,8 @@ fun Expression.simplify(): Expression {
                 r is Expression.Num && r.value == 1.0 -> l
                 l is Expression.Num && r is Expression.Num && r.value != 0.0 -> Expression.Num(l.value / r.value)
                 l == r -> Expression.Num(1.0)
+                l is Expression.Mul && l.right == r -> l.left
+                l is Expression.Mul && l.left == r -> l.right
                 else -> Expression.Div(l, r)
             }
         }
@@ -244,7 +372,21 @@ fun Expression.simplify(): Expression {
             else if (inner is Expression.Neg) inner.expr
             else Expression.Neg(inner)
         }
-        is Expression.Func -> Expression.Func(name, args.map { it.simplify() })
+        is Expression.Func -> {
+            val simplifiedArgs = args.map { it.simplify() }
+            if (simplifiedArgs.all { it is Expression.Num }) {
+                try {
+                    val res = Expression.Func(name, simplifiedArgs).evaluate()
+                    Expression.Num(res)
+                } catch (e: Exception) {
+                    Expression.Func(name, simplifiedArgs)
+                }
+            } else {
+                Expression.Func(name, simplifiedArgs)
+            }
+        }
         is Expression.MatrixExpr -> Expression.MatrixExpr(rows, cols, data.map { row -> row.map { it.simplify() } })
+        is Expression.Eq -> Expression.Eq(left.simplify(), right.simplify())
     }
 }
+
