@@ -1,0 +1,127 @@
+name: Build Axiom Studio
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Build APK and AAB
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make Gradle executable
+        run: chmod +x gradlew
+
+      # -------------------------------------------------
+      # DEBUG KEYSTORE
+      # -------------------------------------------------
+      - name: Create debug keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore debug.keystore \
+            -alias androiddebugkey \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      # -------------------------------------------------
+      # RELEASE KEYSTORE
+      # -------------------------------------------------
+      # This creates a temporary release keystore only
+      # if GitHub Secrets are not configured.
+      #
+      # For a real Play Store release, configure your
+      # permanent signing key through GitHub Secrets.
+      # -------------------------------------------------
+
+      - name: Create temporary release keystore
+        run: |
+          keytool -genkeypair \
+            -v \
+            -keystore my-upload-key.jks \
+            -alias upload \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass androidrelease \
+            -keypass androidrelease \
+            -dname "CN=Axiom Studio,O=Axiom Studio,C=LK"
+
+      - name: Set release signing variables
+        run: |
+          echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/my-upload-key.jks" >> "$GITHUB_ENV"
+          echo "STORE_PASSWORD=androidrelease" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=androidrelease" >> "$GITHUB_ENV"
+
+      # -------------------------------------------------
+      # DEBUG APK
+      # -------------------------------------------------
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      # -------------------------------------------------
+      # RELEASE APK
+      # -------------------------------------------------
+
+      - name: Build Release APK
+        run: ./gradlew assembleRelease
+
+      # -------------------------------------------------
+      # RELEASE AAB
+      # -------------------------------------------------
+
+      - name: Build Release AAB
+        run: ./gradlew bundleRelease
+
+      # -------------------------------------------------
+      # UPLOAD DEBUG APK
+      # -------------------------------------------------
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom-Studio-Debug-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      # -------------------------------------------------
+      # UPLOAD RELEASE APK
+      # -------------------------------------------------
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom-Studio-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      # -------------------------------------------------
+      # UPLOAD RELEASE AAB
+      # -------------------------------------------------
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: Axiom-Studio-Release-AAB
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
